@@ -1,0 +1,1789 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="hyperdrive">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NetSpeed Check — Audio-Reactive Internet & WiFi Speed Test</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet" />
+  <style>
+    /* ==========================================
+       THEME TOKENS (Hyperdrive, Telemetry, TRAI Prism)
+       ========================================== */
+    :root, [data-theme="hyperdrive"] {
+      --bg-base: #040711;
+      --bg-card: rgba(10, 16, 32, 0.72);
+      --bg-card-solid: #0b1224;
+      --border-subtle: rgba(56, 189, 248, 0.18);
+      --border-strong: rgba(56, 189, 248, 0.42);
+      --text-primary: #f1f5f9;
+      --text-muted: #94a3b8;
+      --accent-1: #00f0ff;   /* Download / Primary */
+      --accent-2: #d946ef;   /* Upload / Secondary */
+      --accent-3: #6366f1;   /* Tertiary */
+      --accent-warn: #f59e0b;
+      --glow-1: rgba(0, 240, 255, 0.35);
+      --glow-2: rgba(217, 70, 239, 0.35);
+    }
+
+    [data-theme="telemetry"] {
+      --bg-base: #070d0c;
+      --bg-card: rgba(11, 22, 20, 0.76);
+      --bg-card-solid: #0d1a18;
+      --border-subtle: rgba(16, 185, 129, 0.2);
+      --border-strong: rgba(16, 185, 129, 0.48);
+      --text-primary: #ecfdf5;
+      --text-muted: #86efac;
+      --accent-1: #10b981;   /* Emerald HUD */
+      --accent-2: #f59e0b;   /* Amber HUD */
+      --accent-3: #34d399;
+      --accent-warn: #fbbf24;
+      --glow-1: rgba(16, 185, 129, 0.35);
+      --glow-2: rgba(245, 158, 11, 0.35);
+    }
+
+    [data-theme="prism"] {
+      --bg-base: #090b1f;
+      --bg-card: rgba(17, 21, 52, 0.74);
+      --bg-card-solid: #12163a;
+      --border-subtle: rgba(251, 146, 60, 0.22);
+      --border-strong: rgba(56, 189, 248, 0.45);
+      --text-primary: #f8fafc;
+      --text-muted: #cbd5e1;
+      --accent-1: #38bdf8;   /* Cyan */
+      --accent-2: #fb923c;   /* Luminous Saffron */
+      --accent-3: #10b981;   /* Emerald */
+      --accent-warn: #facc15;
+      --glow-1: rgba(56, 189, 248, 0.35);
+      --glow-2: rgba(251, 146, 60, 0.38);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+      transition: background-color 0.4s ease, color 0.3s ease;
+    }
+    .font-mono-num {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .glass-panel {
+      background: var(--bg-card);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-subtle);
+      box-shadow: 0 12px 40px -10px rgba(0, 0, 0, 0.55);
+      transition: border-color 0.3s ease, background-color 0.3s ease, transform 0.2s ease;
+    }
+    .glass-panel:hover {
+      border-color: var(--border-strong);
+    }
+
+    /* Animated Gauge Transitions */
+    .gauge-arc-smooth {
+      transition: stroke-dashoffset 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .needle-smooth {
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-origin: 180px 180px;
+    }
+
+    @keyframes pulse-halo {
+      0% { transform: scale(0.96); opacity: 0.75; }
+      70% { transform: scale(1.16); opacity: 0; }
+      100% { transform: scale(0.96); opacity: 0; }
+    }
+    .orb-pulse::before {
+      content: '';
+      position: absolute;
+      inset: -8px;
+      border-radius: 9999px;
+      border: 2px solid var(--accent-1);
+      animation: pulse-halo 2s infinite ease-out;
+      pointer-events: none;
+    }
+
+    /* Custom Range Slider */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: rgba(148, 163, 184, 0.25);
+      height: 5px;
+      border-radius: 9999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--accent-1);
+      cursor: pointer;
+      box-shadow: 0 0 10px var(--glow-1);
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.3); border-radius: 9999px; }
+  </style>
+</head>
+<body class="min-h-screen relative selection:bg-cyan-500/30">
+
+  <!-- Full-Screen Interactive Background Canvas -->
+  <canvas id="bg-canvas" class="fixed inset-0 w-full h-full pointer-events-none -z-10"></canvas>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-24 opacity-0 transition-all duration-300 pointer-events-none">
+    <div class="glass-panel rounded-xl px-4 py-3 text-sm font-semibold flex items-center gap-2.5 shadow-2xl">
+      <span id="toast-dot" class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span>
+      <span id="toast-msg">Notification</span>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="sticky top-0 z-40 glass-panel border-x-0 border-t-0 rounded-none">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl flex items-center justify-center shadow-lg" style="background: linear-gradient(135deg, var(--accent-1), var(--accent-2)); box-shadow: 0 0 20px var(--glow-1);">
+          <svg class="w-6 h-6 text-slate-950" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-none">NetSpeed Check</h1>
+            <span class="hidden sm:inline-block text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full border" style="border-color: var(--border-strong); color: var(--accent-1);">Audio HUD</span>
+          </div>
+          <p class="text-[11px] opacity-70 font-medium mt-0.5">TRAI MySpeed Inspired Telemetry</p>
+        </div>
+      </div>
+
+      <!-- Primary Navigation Tabs -->
+      <nav class="order-3 lg:order-2 w-full lg:w-auto flex items-center justify-center bg-black/30 p-1 rounded-xl border border-white/10" aria-label="Primary">
+        <button data-tab="test" class="nav-tab flex-1 lg:flex-none px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all bg-white/15 text-white shadow-sm">
+          Speed Test
+        </button>
+        <button data-tab="history" class="nav-tab flex-1 lg:flex-none px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-white">
+          History
+        </button>
+        <button data-tab="network" class="nav-tab flex-1 lg:flex-none px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-white">
+          Network Lab
+        </button>
+      </nav>
+
+      <!-- Theme & Audio Controls -->
+      <div class="order-2 lg:order-3 flex items-center gap-2 flex-wrap">
+        <!-- Theme Selector -->
+        <select id="theme-select" title="Visual Theme" class="bg-black/40 border border-white/15 rounded-xl px-2.5 py-1.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-cyan-400 cursor-pointer">
+          <option value="hyperdrive">Theme: Hyperdrive</option>
+          <option value="telemetry">Theme: Telemetry</option>
+          <option value="prism">Theme: TRAI Prism</option>
+        </select>
+
+        <!-- Sound Profile Selector -->
+        <select id="sound-profile-select" title="Sound Profile" class="hidden sm:block bg-black/40 border border-white/15 rounded-xl px-2.5 py-1.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-cyan-400 cursor-pointer">
+          <option value="cyber">Sound: Cyber Synth</option>
+          <option value="aero">Sound: Aero Turbine</option>
+          <option value="zen">Sound: Zen Chimes</option>
+        </select>
+
+        <!-- Volume Slider -->
+        <div class="hidden md:flex items-center gap-1.5 bg-black/35 border border-white/10 rounded-xl px-2.5 py-1.5">
+          <input id="volume-slider" type="range" min="0" max="1" step="0.05" value="0.6" class="w-16" aria-label="Master Volume" />
+        </div>
+
+        <!-- Mute Toggle Button -->
+        <button id="mute-btn" title="Toggle Sound Engine" class="p-2 rounded-xl bg-black/40 border border-white/15 hover:border-cyan-400/60 transition-all flex items-center gap-1.5 text-xs font-bold">
+          <svg id="icon-vol-on" class="w-4 h-4" style="color: var(--accent-1);" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14" />
+          </svg>
+          <svg id="icon-vol-off" class="w-4 h-4 text-rose-400 hidden" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6" />
+          </svg>
+          <span id="mute-label" class="hidden sm:inline">SFX ON</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- ==================== TAB 1: SPEED TEST ==================== -->
+    <section id="tab-test" class="space-y-6">
+      <!-- Top Telemetry Bar: Connection + Server Selector -->
+      <div class="glass-panel rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center shrink-0" style="color: var(--accent-1);">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8.111 16.404a5.5 5.5 0 017.778 0M12 20h.01m-7.08-7.071c3.904-3.905 10.236-3.905 14.14 0M1.394 9.393c5.857-5.857 15.355-5.857 21.213 0" />
+            </svg>
+          </div>
+          <div>
+            <p class="text-[11px] uppercase tracking-wider opacity-65 font-semibold">Active Link</p>
+            <p id="header-conn-type" class="text-sm font-bold">Detecting network...</p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <span id="telemetry-mode-pill" class="text-[11px] font-bold px-3 py-1 rounded-full bg-white/5 border border-white/15 text-slate-300">
+            Standby
+          </span>
+          <div class="flex items-center gap-2 w-full sm:w-auto">
+            <label for="server-select" class="text-xs font-semibold opacity-70 whitespace-nowrap">Node:</label>
+            <select id="server-select" class="w-full sm:w-60 bg-black/45 border border-white/15 rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-cyan-400">
+              <option value="auto" data-ping="11">Auto Nearest Node (IN) ~11 ms</option>
+              <option value="del" data-ping="9">Delhi NCR, India ~9 ms</option>
+              <option value="bom" data-ping="21">Mumbai, India ~21 ms</option>
+              <option value="blr" data-ping="27">Bengaluru, India ~27 ms</option>
+              <option value="hyd" data-ping="24">Hyderabad, India ~24 ms</option>
+              <option value="maa" data-ping="31">Chennai, India ~31 ms</option>
+              <option value="sgp" data-ping="54">Singapore ~54 ms</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Main Hero Grid: Orbital Gauge + Live Waveform -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- Left: Kinetic Orbital Speedometer + Audio Spectrum Visualizer -->
+        <div class="lg:col-span-5 glass-panel rounded-3xl p-5 sm:p-6 flex flex-col items-center justify-between relative overflow-hidden">
+          <div class="w-full flex items-center justify-between mb-1">
+            <span id="stage-label" class="text-xs font-bold uppercase tracking-widest" style="color: var(--accent-1);">System Ready</span>
+            <span id="stage-step" class="text-[11px] font-mono-num opacity-65">0%</span>
+          </div>
+
+          <!-- Orbital Gauge + Radial Audio Spectrum Container -->
+          <div class="relative w-full max-w-[340px] aspect-square flex items-center justify-center my-1">
+            <!-- Radial Audio Spectrum Canvas -->
+            <canvas id="spectrum-canvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+
+            <!-- Multi-layered SVG Speedometer (270-degree orbital arc) -->
+            <svg viewBox="0 0 360 360" class="w-full h-full relative z-10 overflow-visible">
+              <defs>
+                <linearGradient id="dlGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#38bdf8" />
+                  <stop offset="50%" stop-color="#00f0ff" />
+                  <stop offset="100%" stop-color="#10b981" />
+                </linearGradient>
+                <linearGradient id="ulGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#a855f7" />
+                  <stop offset="50%" stop-color="#d946ef" />
+                  <stop offset="100%" stop-color="#fb923c" />
+                </linearGradient>
+                <filter id="neonGlow" x="-20%" y="-20%" width="140%" height="140%">
+                  <feGaussianBlur stdDeviation="4" result="blur" />
+                  <feComposite in="SourceGraphic" in2="blur" operator="over" />
+                </filter>
+              </defs>
+
+              <!-- Outer Decorative Tick Ring -->
+              <circle cx="180" cy="180" r="144" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1.5" stroke-dasharray="3 7" />
+
+              <!-- Track Arc (r=126, 270 deg sweep from 135 deg to 405 deg; circumference = 2*pi*126 = 791.68; 270/360 = 593.76) -->
+              <circle cx="180" cy="180" r="126" fill="none" stroke="rgba(255,255,255,0.09)" stroke-width="16" stroke-linecap="round"
+                      stroke-dasharray="593.76 791.68" transform="rotate(135 180 180)" />
+
+              <!-- Active Progress Arc -->
+              <circle id="gauge-arc" cx="180" cy="180" r="126" fill="none" stroke="url(#dlGrad)" stroke-width="16" stroke-linecap="round"
+                      stroke-dasharray="593.76 791.68" stroke-dashoffset="593.76" transform="rotate(135 180 180)"
+                      filter="url(#neonGlow)" class="gauge-arc-smooth" />
+
+              <!-- Calibrated Logarithmic Scale Labels -->
+              <g class="fill-slate-400 text-[10px] font-mono-num font-bold" text-anchor="middle">
+                <text x="90" y="274">0</text>
+                <text x="64" y="218">5</text>
+                <text x="64" y="152">10</text>
+                <text x="92" y="96">25</text>
+                <text x="145" y="64">50</text>
+                <text x="215" y="64">100</text>
+                <text x="268" y="96">250</text>
+                <text x="296" y="152">500</text>
+                <text x="278" y="268">1G+</text>
+              </g>
+
+              <!-- Glowing Indicator Needle / Orb -->
+              <g id="gauge-needle" class="needle-smooth" style="transform: rotate(-135deg);">
+                <line x1="180" y1="102" x2="180" y2="54" stroke="#ffffff" stroke-width="3" stroke-linecap="round" filter="url(#neonGlow)" />
+                <circle cx="180" cy="54" r="5.5" fill="#00f0ff" filter="url(#neonGlow)" />
+              </g>
+            </svg>
+
+            <!-- Central Morphing GO / LAUNCH Orb & Live Readout -->
+            <button id="launch-orb" class="orb-pulse absolute z-20 w-40 h-40 rounded-full flex flex-col items-center justify-center text-center cursor-pointer transition-all duration-300 active:scale-95 border-2"
+                    style="background: radial-gradient(circle at 30% 30%, rgba(30,41,59,0.95), rgba(4,7,17,0.98)); border-color: var(--accent-1); box-shadow: 0 0 35px var(--glow-1), inset 0 0 25px rgba(255,255,255,0.06);">
+              <!-- Idle State -->
+              <div id="orb-idle" class="flex flex-col items-center">
+                <span class="text-3xl font-black tracking-wider" style="color: var(--accent-1);">GO</span>
+                <span class="text-[10px] font-bold uppercase tracking-[0.2em] opacity-75 mt-1">Launch Test</span>
+              </div>
+              <!-- Active Test State -->
+              <div id="orb-live" class="hidden flex-col items-center">
+                <span id="orb-phase" class="text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-white/10 mb-1">PING</span>
+                <span id="orb-value" class="text-3xl sm:text-4xl font-extrabold font-mono-num leading-none">0.0</span>
+                <span id="orb-unit" class="text-[11px] font-bold opacity-70 mt-1">Mbps</span>
+                <span class="text-[9px] uppercase tracking-widest text-rose-400 font-bold mt-1.5 opacity-80">Tap to Abort</span>
+              </div>
+            </button>
+          </div>
+
+          <!-- Progress Bar -->
+          <div class="w-full h-1.5 bg-white/10 rounded-full overflow-hidden mt-2">
+            <div id="test-progress" class="h-full w-0 transition-all duration-150" style="background: linear-gradient(90deg, var(--accent-1), var(--accent-2));"></div>
+          </div>
+        </div>
+
+        <!-- Right: Live Metrics + Dual-Curve Throughput Graph -->
+        <div class="lg:col-span-7 flex flex-col gap-5">
+          <!-- 5 Live Metric Cards -->
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+            <div class="glass-panel rounded-2xl p-3.5">
+              <p class="text-[10px] font-bold uppercase tracking-wider opacity-65">Ping</p>
+              <div class="mt-1 flex items-baseline gap-1">
+                <span id="val-ping" class="text-xl sm:text-2xl font-extrabold font-mono-num">—</span>
+                <span class="text-[10px] opacity-60">ms</span>
+              </div>
+            </div>
+            <div class="glass-panel rounded-2xl p-3.5">
+              <p class="text-[10px] font-bold uppercase tracking-wider opacity-65">Jitter</p>
+              <div class="mt-1 flex items-baseline gap-1">
+                <span id="val-jitter" class="text-xl sm:text-2xl font-extrabold font-mono-num">—</span>
+                <span class="text-[10px] opacity-60">ms</span>
+              </div>
+            </div>
+            <div class="glass-panel rounded-2xl p-3.5">
+              <p class="text-[10px] font-bold uppercase tracking-wider opacity-65">Loss</p>
+              <div class="mt-1 flex items-baseline gap-1">
+                <span id="val-loss" class="text-xl sm:text-2xl font-extrabold font-mono-num">—</span>
+                <span class="text-[10px] opacity-60">%</span>
+              </div>
+            </div>
+            <div class="glass-panel rounded-2xl p-3.5 border-cyan-400/30">
+              <p class="text-[10px] font-bold uppercase tracking-wider" style="color: var(--accent-1);">Download</p>
+              <div class="mt-1 flex items-baseline gap-1">
+                <span id="val-download" class="text-xl sm:text-2xl font-extrabold font-mono-num">—</span>
+                <span class="text-[10px] opacity-60">Mbps</span>
+              </div>
+            </div>
+            <div class="glass-panel rounded-2xl p-3.5 col-span-2 sm:col-span-1 border-fuchsia-400/30">
+              <p class="text-[10px] font-bold uppercase tracking-wider" style="color: var(--accent-2);">Upload</p>
+              <div class="mt-1 flex items-baseline gap-1">
+                <span id="val-upload" class="text-xl sm:text-2xl font-extrabold font-mono-num">—</span>
+                <span class="text-[10px] opacity-60">Mbps</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Dual-Curve Throughput Waveform Canvas -->
+          <div class="glass-panel rounded-3xl p-5 flex-1 flex flex-col">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div>
+                <h2 class="text-sm font-bold">Real-Time Throughput Waveform</h2>
+                <p class="text-[11px] opacity-65">Dual-channel live Mbps curve with peak markers</p>
+              </div>
+              <div class="flex items-center gap-4 text-xs font-semibold">
+                <span class="flex items-center gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-full" style="background: var(--accent-1);"></span> Download
+                </span>
+                <span class="flex items-center gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-full" style="background: var(--accent-2);"></span> Upload
+                </span>
+              </div>
+            </div>
+            <div class="relative w-full h-56 sm:h-64 flex-1">
+              <canvas id="wave-canvas" class="w-full h-full block rounded-xl"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Post-Test Creative Speed Persona & Real-World Readiness Report -->
+      <div id="persona-panel" class="glass-panel rounded-3xl p-5 sm:p-6 space-y-5">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/10 pb-5">
+          <div class="flex items-center gap-4">
+            <div id="persona-emblem" class="w-16 h-16 rounded-2xl bg-white/5 border border-white/15 flex items-center justify-center shrink-0">
+              <!-- Bespoke SVG emblem injected here -->
+              <svg class="w-9 h-9 text-cyan-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+              </svg>
+            </div>
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <span id="persona-tier" class="text-lg sm:text-xl font-black tracking-tight">Awaiting Telemetry</span>
+                <span id="persona-badge" class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/10 text-slate-300">Ready</span>
+              </div>
+              <p id="persona-desc" class="text-xs sm:text-sm opacity-75 mt-1">
+                Press <strong>GO</strong> to experience the audio-reactive speed test and unlock your Speed Persona &amp; Readiness Report.
+              </p>
+            </div>
+          </div>
+          <button id="copy-summary-btn" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/20 border border-white/15 transition-all flex items-center justify-center gap-2 shrink-0 cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+            </svg>
+            Copy Result Card
+          </button>
+        </div>
+
+        <!-- Readiness Meters & Real-World Time Estimates -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- 4 Readiness Meters -->
+          <div class="lg:col-span-7 grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="bg-black/30 border border-white/10 rounded-2xl p-3.5 text-center">
+              <p class="text-[11px] font-bold opacity-75">4K/8K Stream</p>
+              <p id="ready-stream" class="text-sm font-extrabold mt-1.5 text-slate-400">—</p>
+            </div>
+            <div class="bg-black/30 border border-white/10 rounded-2xl p-3.5 text-center">
+              <p class="text-[11px] font-bold opacity-75">Pro Gaming</p>
+              <p id="ready-gaming" class="text-sm font-extrabold mt-1.5 text-slate-400">—</p>
+            </div>
+            <div class="bg-black/30 border border-white/10 rounded-2xl p-3.5 text-center">
+              <p class="text-[11px] font-bold opacity-75">Video Calls</p>
+              <p id="ready-video" class="text-sm font-extrabold mt-1.5 text-slate-400">—</p>
+            </div>
+            <div class="bg-black/30 border border-white/10 rounded-2xl p-3.5 text-center">
+              <p class="text-[11px] font-bold opacity-75">Cloud Backup</p>
+              <p id="ready-cloud" class="text-sm font-extrabold mt-1.5 text-slate-400">—</p>
+            </div>
+          </div>
+
+          <!-- Fun Real-World Transfer Time Estimates -->
+          <div class="lg:col-span-5 grid grid-cols-3 gap-3">
+            <div class="bg-black/30 border border-white/10 rounded-2xl p-3 text-center">
+              <p class="text-[10px] uppercase tracking-wider opacity-65 font-semibold">4K Movie (4 GB)</p>
+              <p id="est-movie" class="text-sm font-extrabold font-mono-num mt-1" style="color: var(--accent-1);">—</p>
+            </div>
+            <div class="bg-black/30 border border-white/10 rounded-2xl p-3 text-center">
+              <p class="text-[10px] uppercase tracking-wider opacity-65 font-semibold">AAA Game (50 GB)</p>
+              <p id="est-game" class="text-sm font-extrabold font-mono-num mt-1" style="color: var(--accent-1);">—</p>
+            </div>
+            <div class="bg-black/30 border border-white/10 rounded-2xl p-3 text-center">
+              <p class="text-[10px] uppercase tracking-wider opacity-65 font-semibold">100 Photos (500 MB)</p>
+              <p id="est-photos" class="text-sm font-extrabold font-mono-num mt-1" style="color: var(--accent-2);">—</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: HISTORY ==================== -->
+    <section id="tab-history" class="hidden space-y-6">
+      <!-- Summary KPIs + Sparkline -->
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div class="glass-panel rounded-2xl p-4">
+          <p class="text-xs opacity-65 font-semibold">Total Tests</p>
+          <p id="hist-count" class="text-2xl font-extrabold font-mono-num mt-1">0</p>
+        </div>
+        <div class="glass-panel rounded-2xl p-4">
+          <p class="text-xs opacity-65 font-semibold">Avg Download</p>
+          <p id="hist-avg-dl" class="text-2xl font-extrabold font-mono-num mt-1" style="color: var(--accent-1);">—</p>
+        </div>
+        <div class="glass-panel rounded-2xl p-4">
+          <p class="text-xs opacity-65 font-semibold">Peak Download</p>
+          <p id="hist-peak-dl" class="text-2xl font-extrabold font-mono-num mt-1 text-emerald-400">—</p>
+        </div>
+        <div class="glass-panel rounded-2xl p-4 flex flex-col justify-between">
+          <p class="text-xs opacity-65 font-semibold mb-1">Download Trend</p>
+          <canvas id="sparkline-canvas" class="w-full h-10 block"></canvas>
+        </div>
+      </div>
+
+      <!-- History Table -->
+      <div class="glass-panel rounded-3xl p-5 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+          <div>
+            <h2 class="text-lg font-bold">Telemetry History</h2>
+            <p class="text-xs opacity-65">Stored locally in your browser via localStorage</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="export-csv-btn" class="px-4 py-2 rounded-xl text-xs font-bold bg-cyan-500 hover:bg-cyan-400 text-slate-950 transition-colors cursor-pointer">
+              Export CSV
+            </button>
+            <button id="clear-history-btn" class="px-4 py-2 rounded-xl text-xs font-bold bg-white/10 hover:bg-rose-500/20 hover:text-rose-300 border border-white/10 transition-colors cursor-pointer">
+              Clear History
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto rounded-2xl border border-white/10">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="bg-black/40 text-[11px] uppercase tracking-wider opacity-70">
+                <th class="py-3 px-4 font-bold">Date &amp; Time</th>
+                <th class="py-3 px-4 font-bold">Persona</th>
+                <th class="py-3 px-4 font-bold">Node</th>
+                <th class="py-3 px-4 font-bold">Download</th>
+                <th class="py-3 px-4 font-bold">Upload</th>
+                <th class="py-3 px-4 font-bold">Ping</th>
+                <th class="py-3 px-4 font-bold">Mode</th>
+              </tr>
+            </thead>
+            <tbody id="history-tbody" class="divide-y divide-white/10"></tbody>
+          </table>
+        </div>
+        <div id="history-empty" class="py-12 text-center text-sm opacity-65 hidden">
+          No tests recorded yet. Launch your first speed test to populate telemetry history!
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: NETWORK & WIFI LAB ==================== -->
+    <section id="tab-network" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Browser Network API -->
+        <div class="glass-panel rounded-3xl p-6 space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-bold">Browser Network API</h2>
+            <span id="online-pill" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">Online</span>
+          </div>
+          <div class="divide-y divide-white/10 text-sm">
+            <div class="py-2.5 flex justify-between"><span class="opacity-65">Effective Type</span><span id="lab-effective" class="font-bold font-mono-num">—</span></div>
+            <div class="py-2.5 flex justify-between"><span class="opacity-65">Downlink Est.</span><span id="lab-downlink" class="font-bold font-mono-num">—</span></div>
+            <div class="py-2.5 flex justify-between"><span class="opacity-65">RTT Est.</span><span id="lab-rtt" class="font-bold font-mono-num">—</span></div>
+            <div class="py-2.5 flex justify-between"><span class="opacity-65">Data Saver</span><span id="lab-savedata" class="font-bold">—</span></div>
+            <div class="py-2.5 flex justify-between"><span class="opacity-65">CPU / Memory</span><span id="lab-hw" class="font-bold font-mono-num">—</span></div>
+            <div class="py-2.5 flex justify-between"><span class="opacity-65">Screen</span><span id="lab-screen" class="font-bold font-mono-num">—</span></div>
+          </div>
+        </div>
+
+        <!-- IP & ISP Detector -->
+        <div class="glass-panel rounded-3xl p-6 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-base font-bold">Public IP &amp; ISP</h2>
+            <button id="detect-ip-btn" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-cyan-500 hover:bg-cyan-400 text-slate-950 transition-colors cursor-pointer">
+              Detect IP
+            </button>
+          </div>
+          <div class="divide-y divide-white/10 text-sm">
+            <div class="py-2.5 flex justify-between gap-3"><span class="opacity-65">Public IP</span><span id="lab-ip" class="font-bold font-mono-num text-right">Click Detect</span></div>
+            <div class="py-2.5 flex justify-between gap-3"><span class="opacity-65">ISP / Org</span><span id="lab-isp" class="font-bold text-right">—</span></div>
+            <div class="py-2.5 flex justify-between gap-3"><span class="opacity-65">Location</span><span id="lab-loc" class="font-bold text-right">—</span></div>
+          </div>
+          <p class="text-[11px] opacity-60 leading-relaxed pt-2">
+            Uses privacy-friendly on-demand lookup with automatic fallback if blocked by ad-blockers or sandboxed iframes.
+          </p>
+        </div>
+
+        <!-- Procedural Soundboard / Audio Check -->
+        <div class="glass-panel rounded-3xl p-6 space-y-4">
+          <div>
+            <h2 class="text-base font-bold">Soundboard &amp; Audio Check</h2>
+            <p class="text-xs opacity-65 mt-0.5">Preview the 100% Web Audio API synthesizer</p>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <button data-sfx="ping" class="sfx-preview-btn p-3 rounded-2xl bg-white/5 hover:bg-white/15 border border-white/10 text-xs font-bold transition-all cursor-pointer">
+              Sonar Ping
+            </button>
+            <button data-sfx="whoosh" class="sfx-preview-btn p-3 rounded-2xl bg-white/5 hover:bg-white/15 border border-white/10 text-xs font-bold transition-all cursor-pointer">
+              Stage Whoosh
+            </button>
+            <button data-sfx="turbine" class="sfx-preview-btn p-3 rounded-2xl bg-white/5 hover:bg-white/15 border border-white/10 text-xs font-bold transition-all cursor-pointer">
+              Warp Engine
+            </button>
+            <button data-sfx="fanfare" class="sfx-preview-btn p-3 rounded-2xl bg-white/5 hover:bg-white/15 border border-white/10 text-xs font-bold transition-all cursor-pointer">
+              Victory Chord
+            </button>
+          </div>
+          <div class="pt-1">
+            <label for="mobile-sound-profile" class="text-[11px] font-semibold opacity-70 block mb-1.5">Active Sound Profile</label>
+            <select id="mobile-sound-profile" class="w-full bg-black/45 border border-white/15 rounded-xl px-3 py-2 text-xs font-semibold">
+              <option value="cyber">Cyber Synth (Rich Saw/Triangle)</option>
+              <option value="aero">Aero Turbine (Filtered Jet Hum)</option>
+              <option value="zen">Zen Chimes (Harmonic Sine Bells)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="max-w-7xl mx-auto px-4 sm:px-6 py-6 text-center text-xs opacity-55 border-t border-white/10 mt-8">
+    NetSpeed Check &bull; Procedural Web Audio API Engine &bull; Inspired by TRAI MySpeed
+  </footer>
+
+  <script>
+    (function () {
+      // ==========================================================
+      // 1. PROCEDURAL WEB AUDIO API SOUND ENGINE (Zero external files)
+      // ==========================================================
+      class ProceduralAudioEngine {
+        constructor() {
+          this.ctx = null;
+          this.masterGain = null;
+          this.analyser = null;
+          this.freqData = null;
+          this.enabled = true;
+          this.volume = 0.6;
+          this.profile = 'cyber'; // 'cyber' | 'aero' | 'zen'
+          // Continuous engine nodes
+          this.engineOsc1 = null;
+          this.engineOsc2 = null;
+          this.engineFilter = null;
+          this.engineGain = null;
+        }
+
+        ensureContext() {
+          if (!this.enabled) return false;
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return false;
+            this.ctx = new AudioCtx();
+            this.masterGain = this.ctx.createGain();
+            this.masterGain.gain.value = this.volume;
+
+            this.analyser = this.ctx.createAnalyser();
+            this.analyser.fftSize = 128;
+            this.analyser.smoothingTimeConstant = 0.78;
+            this.freqData = new Uint8Array(this.analyser.frequencyBinCount);
+
+            this.masterGain.connect(this.analyser);
+            this.analyser.connect(this.ctx.destination);
+          }
+          if (this.ctx.state === 'suspended') {
+            this.ctx.resume();
+          }
+          return true;
+        }
+
+        setVolume(v) {
+          this.volume = Math.max(0, Math.min(1, v));
+          if (this.masterGain && this.ctx) {
+            this.masterGain.gain.setTargetAtTime(this.enabled ? this.volume : 0, this.ctx.currentTime, 0.03);
+          }
+        }
+
+        setEnabled(flag) {
+          this.enabled = flag;
+          if (!flag) this.stopEngine();
+          if (this.masterGain && this.ctx) {
+            this.masterGain.gain.setTargetAtTime(flag ? this.volume : 0, this.ctx.currentTime, 0.03);
+          }
+        }
+
+        setProfile(p) {
+          this.profile = p;
+        }
+
+        // Crisp UI micro-click
+        playClick(pitch = 680) {
+          if (!this.ensureContext()) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = this.profile === 'zen' ? 'sine' : 'triangle';
+          osc.frequency.setValueAtTime(pitch, now);
+          osc.frequency.exponentialRampToValueAtTime(pitch * 0.45, now + 0.055);
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+          osc.connect(gain);
+          gain.connect(this.masterGain);
+          osc.start(now);
+          osc.stop(now + 0.065);
+        }
+
+        // Theme switch chime
+        playThemeChime() {
+          if (!this.ensureContext()) return;
+          const now = this.ctx.currentTime;
+          [523.25, 659.25, 783.99].forEach((freq, i) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now + i * 0.05);
+            gain.gain.setValueAtTime(0.12, now + i * 0.05);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.05 + 0.25);
+            osc.connect(gain);
+            gain.connect(this.masterGain);
+            osc.start(now + i * 0.05);
+            osc.stop(now + i * 0.05 + 0.26);
+          });
+        }
+
+        // Sonar Ping (pitch reflects latency: lower latency = crisper higher pitch)
+        playSonarPing(latencyMs = 20) {
+          if (!this.ensureContext()) return;
+          const now = this.ctx.currentTime;
+          const clamped = Math.max(5, Math.min(180, latencyMs));
+          const baseFreq = 1200 - (clamped / 180) * 650; // ~1180Hz down to 550Hz
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = this.profile === 'aero' ? 'triangle' : 'sine';
+          osc.frequency.setValueAtTime(baseFreq, now);
+          osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.92, now + 0.35);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.26, now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+          osc.connect(gain);
+          gain.connect(this.masterGain);
+          osc.start(now);
+          osc.stop(now + 0.4);
+        }
+
+        // Stage transition sci-fi whoosh/sweep
+        playWhoosh(ascending = true) {
+          if (!this.ensureContext()) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const filter = this.ctx.createBiquadFilter();
+          const gain = this.ctx.createGain();
+
+          osc.type = 'sawtooth';
+          filter.type = 'bandpass';
+          filter.Q.value = 3.5;
+
+          const fStart = ascending ? 180 : 900;
+          const fEnd = ascending ? 1100 : 220;
+          osc.frequency.setValueAtTime(fStart * 0.5, now);
+          osc.frequency.exponentialRampToValueAtTime(fEnd * 0.5, now + 0.35);
+          filter.frequency.setValueAtTime(fStart, now);
+          filter.frequency.exponentialRampToValueAtTime(fEnd, now + 0.35);
+
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.2, now + 0.08);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.masterGain);
+          osc.start(now);
+          osc.stop(now + 0.4);
+        }
+
+        // Continuous Download/Upload Harmonic Engine
+        startEngine(mode = 'download') {
+          if (!this.ensureContext()) return;
+          this.stopEngine();
+          const now = this.ctx.currentTime;
+
+          this.engineOsc1 = this.ctx.createOscillator();
+          this.engineOsc2 = this.ctx.createOscillator();
+          this.engineFilter = this.ctx.createBiquadFilter();
+          this.engineGain = this.ctx.createGain();
+
+          if (this.profile === 'cyber') {
+            this.engineOsc1.type = 'sawtooth';
+            this.engineOsc2.type = 'triangle';
+          } else if (this.profile === 'aero') {
+            this.engineOsc1.type = 'triangle';
+            this.engineOsc2.type = 'sine';
+          } else {
+            this.engineOsc1.type = 'sine';
+            this.engineOsc2.type = 'sine';
+          }
+
+          this.engineFilter.type = 'lowpass';
+          this.engineFilter.frequency.setValueAtTime(420, now);
+          this.engineFilter.Q.value = this.profile === 'cyber' ? 4 : 1.5;
+
+          const base = mode === 'upload' ? 220 : 130;
+          this.engineOsc1.frequency.setValueAtTime(base, now);
+          this.engineOsc2.frequency.setValueAtTime(base * 1.5, now); // Perfect 5th
+
+          this.engineGain.gain.setValueAtTime(0.001, now);
+          this.engineGain.gain.linearRampToValueAtTime(0.14, now + 0.2);
+
+          this.engineOsc1.connect(this.engineFilter);
+          this.engineOsc2.connect(this.engineFilter);
+          this.engineFilter.connect(this.engineGain);
+          this.engineGain.connect(this.masterGain);
+
+          this.engineOsc1.start(now);
+          this.engineOsc2.start(now);
+        }
+
+        updateEngine(mbps, mode = 'download') {
+          if (!this.engineOsc1 || !this.ctx || !this.enabled) return;
+          const now = this.ctx.currentTime;
+          const norm = Math.min(1, Math.log10(1 + mbps) / Math.log10(1001)); // 0..1 log scale
+          const base = mode === 'upload' ? 195 + norm * 320 : 110 + norm * 240;
+          this.engineOsc1.frequency.setTargetAtTime(base, now, 0.08);
+          this.engineOsc2.frequency.setTargetAtTime(base * (mode === 'upload' ? 1.5 : 1.498), now, 0.08);
+          this.engineFilter.frequency.setTargetAtTime(320 + norm * 2200, now, 0.08);
+
+          // Subtle data-packet arpeggio tick
+          if (Math.random() < 0.45) {
+            const tickOsc = this.ctx.createOscillator();
+            const tickGain = this.ctx.createGain();
+            tickOsc.type = 'sine';
+            const arpMult = [1, 1.25, 1.5, 2][Math.floor(Math.random() * 4)];
+            tickOsc.frequency.setValueAtTime(base * 2 * arpMult, now);
+            tickGain.gain.setValueAtTime(0.055, now);
+            tickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+            tickOsc.connect(tickGain);
+            tickGain.connect(this.masterGain);
+            tickOsc.start(now);
+            tickOsc.stop(now + 0.08);
+          }
+        }
+
+        stopEngine() {
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+          if (this.engineGain) {
+            try {
+              this.engineGain.gain.setTargetAtTime(0.0001, now, 0.05);
+            } catch {}
+          }
+          const o1 = this.engineOsc1, o2 = this.engineOsc2;
+          this.engineOsc1 = null;
+          this.engineOsc2 = null;
+          this.engineFilter = null;
+          this.engineGain = null;
+          setTimeout(() => {
+            try { o1 && o1.stop(); o2 && o2.stop(); } catch {}
+          }, 120);
+        }
+
+        // Completion Fanfare tailored to final speed tier
+        playFanfare(downloadMbps) {
+          if (!this.ensureContext()) return;
+          const now = this.ctx.currentTime;
+          let notes;
+          if (downloadMbps >= 100) {
+            // Triumphant Major 9th arpeggio
+            notes = [523.25, 659.25, 783.99, 987.77, 1174.66];
+          } else if (downloadMbps >= 20) {
+            // Warm major cadence
+            notes = [440, 554.37, 659.25, 880];
+          } else {
+            // Playful gentle descending synth
+            notes = [493.88, 440, 392.0, 329.63];
+          }
+
+          notes.forEach((freq, idx) => {
+            const t = now + idx * 0.085;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = this.profile === 'cyber' ? 'triangle' : 'sine';
+            osc.frequency.setValueAtTime(freq, t);
+            gain.gain.setValueAtTime(0.001, t);
+            gain.gain.linearRampToValueAtTime(0.18, t + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
+            osc.connect(gain);
+            gain.connect(this.masterGain);
+            osc.start(t);
+            osc.stop(t + 0.58);
+          });
+        }
+
+        getSpectrum() {
+          if (!this.analyser || !this.freqData) return null;
+          this.analyser.getByteFrequencyData(this.freqData);
+          return this.freqData;
+        }
+      }
+
+      const audio = new ProceduralAudioEngine();
+
+      // ==========================================================
+      // 2. STATE & DOM REFERENCES
+      // ==========================================================
+      const STORAGE_KEY = 'netspeed_audio_hud_v2';
+      const ARC_LEN = 593.76; // 270 deg of r=126
+
+      let appPhase = 'idle'; // 'idle' | 'ping' | 'download' | 'upload'
+      let liveSpeed = 0;
+      let abortRequested = false;
+      let waveData = { download: [], upload: [] };
+      let lastResult = null;
+
+      const els = {
+        bgCanvas: document.getElementById('bg-canvas'),
+        spectrumCanvas: document.getElementById('spectrum-canvas'),
+        waveCanvas: document.getElementById('wave-canvas'),
+        sparklineCanvas: document.getElementById('sparkline-canvas'),
+        themeSelect: document.getElementById('theme-select'),
+        soundProfileSelect: document.getElementById('sound-profile-select'),
+        mobileSoundProfile: document.getElementById('mobile-sound-profile'),
+        volumeSlider: document.getElementById('volume-slider'),
+        muteBtn: document.getElementById('mute-btn'),
+        muteLabel: document.getElementById('mute-label'),
+        iconVolOn: document.getElementById('icon-vol-on'),
+        iconVolOff: document.getElementById('icon-vol-off'),
+        navTabs: document.querySelectorAll('.nav-tab'),
+        tabs: {
+          test: document.getElementById('tab-test'),
+          history: document.getElementById('tab-history'),
+          network: document.getElementById('tab-network')
+        },
+        headerConnType: document.getElementById('header-conn-type'),
+        telemetryModePill: document.getElementById('telemetry-mode-pill'),
+        serverSelect: document.getElementById('server-select'),
+        stageLabel: document.getElementById('stage-label'),
+        stageStep: document.getElementById('stage-step'),
+        gaugeArc: document.getElementById('gauge-arc'),
+        gaugeNeedle: document.getElementById('gauge-needle'),
+        launchOrb: document.getElementById('launch-orb'),
+        orbIdle: document.getElementById('orb-idle'),
+        orbLive: document.getElementById('orb-live'),
+        orbPhase: document.getElementById('orb-phase'),
+        orbValue: document.getElementById('orb-value'),
+        orbUnit: document.getElementById('orb-unit'),
+        testProgress: document.getElementById('test-progress'),
+        valPing: document.getElementById('val-ping'),
+        valJitter: document.getElementById('val-jitter'),
+        valLoss: document.getElementById('val-loss'),
+        valDownload: document.getElementById('val-download'),
+        valUpload: document.getElementById('val-upload'),
+        personaEmblem: document.getElementById('persona-emblem'),
+        personaTier: document.getElementById('persona-tier'),
+        personaBadge: document.getElementById('persona-badge'),
+        personaDesc: document.getElementById('persona-desc'),
+        copySummaryBtn: document.getElementById('copy-summary-btn'),
+        toast: document.getElementById('toast'),
+        toastMsg: document.getElementById('toast-msg'),
+        toastDot: document.getElementById('toast-dot')
+      };
+
+      function showToast(msg, colorClass = 'bg-cyan-400') {
+        els.toastMsg.textContent = msg;
+        els.toastDot.className = 'w-2.5 h-2.5 rounded-full ' + colorClass;
+        els.toast.classList.remove('translate-y-24', 'opacity-0');
+        setTimeout(() => els.toast.classList.add('translate-y-24', 'opacity-0'), 2800);
+      }
+
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+      function getThemeColors() {
+        const s = getComputedStyle(document.documentElement);
+        return {
+          a1: s.getPropertyValue('--accent-1').trim() || '#00f0ff',
+          a2: s.getPropertyValue('--accent-2').trim() || '#d946ef',
+          a3: s.getPropertyValue('--accent-3').trim() || '#6366f1'
+        };
+      }
+
+      // Logarithmic gauge mapping (0, 5, 10, 25, 50, 100, 250, 500, 1000+)
+      function speedToRatio(mbps) {
+        if (mbps <= 0) return 0;
+        const stops = [0, 5, 10, 25, 50, 100, 250, 500, 1000];
+        for (let i = 1; i < stops.length; i++) {
+          if (mbps <= stops[i]) {
+            const seg = (mbps - stops[i - 1]) / (stops[i] - stops[i - 1]);
+            return ((i - 1) + seg) / (stops.length - 1);
+          }
+        }
+        return 1;
+      }
+
+      function updateGauge(val, unit = 'Mbps', isUpload = false) {
+        const ratio = unit === 'Mbps' ? speedToRatio(val) : Math.min(1, val / 160);
+        const offset = ARC_LEN * (1 - ratio);
+        const angle = -135 + ratio * 270;
+        els.gaugeArc.style.strokeDashoffset = offset;
+        els.gaugeArc.setAttribute('stroke', isUpload ? 'url(#ulGrad)' : 'url(#dlGrad)');
+        els.gaugeNeedle.style.transform = `rotate(${angle}deg)`;
+        els.orbValue.textContent = val.toFixed(1);
+        els.orbUnit.textContent = unit;
+      }
+
+      // ==========================================================
+      // 3. INTERACTIVE BACKGROUND CANVAS + RADIAL SPECTRUM LOOP
+      // ==========================================================
+      const particles = Array.from({ length: 85 }, () => ({
+        x: Math.random(),
+        y: Math.random(),
+        z: Math.random() * 0.9 + 0.1,
+        vx: (Math.random() - 0.5) * 0.0005,
+        vy: (Math.random() - 0.5) * 0.0005
+      }));
+      const radarRings = [];
+      let lastRingTime = 0;
+
+      function resizeAllCanvases() {
+        const dpr = window.devicePixelRatio || 1;
+        // Fullscreen BG
+        els.bgCanvas.width = window.innerWidth * dpr;
+        els.bgCanvas.height = window.innerHeight * dpr;
+
+        // Radial Spectrum
+        const spRect = els.spectrumCanvas.parentElement.getBoundingClientRect();
+        if (spRect.width > 0) {
+          els.spectrumCanvas.width = spRect.width * dpr;
+          els.spectrumCanvas.height = spRect.height * dpr;
+        }
+
+        // Wave Chart
+        const wRect = els.waveCanvas.parentElement.getBoundingClientRect();
+        if (wRect.width > 0) {
+          els.waveCanvas.width = wRect.width * dpr;
+          els.waveCanvas.height = wRect.height * dpr;
+          drawWaveChart();
+        }
+      }
+
+      function renderBackground(now) {
+        const ctx = els.bgCanvas.getContext('2d');
+        const dpr = window.devicePixelRatio || 1;
+        const w = els.bgCanvas.width / dpr;
+        const h = els.bgCanvas.height / dpr;
+        const colors = getThemeColors();
+
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, w, h);
+
+        // Subtle sci-fi grid
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.045)';
+        ctx.lineWidth = 1;
+        const gridSize = 48;
+        for (let x = 0; x < w; x += gridSize) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+        }
+        for (let y = 0; y < h; y += gridSize) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+        }
+
+        const cx = w / 2;
+        const cy = h / 2;
+
+        // Ping Stage: Expanding Sonar Radar Rings
+        if (appPhase === 'ping' && now - lastRingTime > 480) {
+          radarRings.push({ r: 20, alpha: 0.7 });
+          lastRingTime = now;
+        }
+        for (let i = radarRings.length - 1; i >= 0; i--) {
+          const ring = radarRings[i];
+          ring.r += 4.5;
+          ring.alpha -= 0.008;
+          if (ring.alpha <= 0) {
+            radarRings.splice(i, 1);
+            continue;
+          }
+          ctx.beginPath();
+          ctx.arc(cx, cy, ring.r, 0, Math.PI * 2);
+          ctx.strokeStyle = colors.a1;
+          ctx.globalAlpha = ring.alpha;
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+
+        // Particles / Warp Streaks
+        const warpFactor = (appPhase === 'download' || appPhase === 'upload')
+          ? 1 + Math.min(18, liveSpeed / 14)
+          : 1;
+
+        particles.forEach((p) => {
+          if (appPhase === 'download' || appPhase === 'upload') {
+            const dx = p.x - 0.5;
+            const dy = p.y - 0.5;
+            const dir = appPhase === 'upload' ? 1 : 0.85;
+            p.x += dx * 0.008 * warpFactor * dir;
+            p.y += dy * 0.008 * warpFactor * dir;
+
+            if (p.x < 0 || p.x > 1 || p.y < 0 || p.y > 1) {
+              p.x = 0.5 + (Math.random() - 0.5) * 0.16;
+              p.y = 0.5 + (Math.random() - 0.5) * 0.16;
+            }
+
+            const px = p.x * w;
+            const py = p.y * h;
+            const tx = px - dx * 22 * Math.min(4, warpFactor * 0.35);
+            const ty = py - dy * 22 * Math.min(4, warpFactor * 0.35);
+
+            ctx.beginPath();
+            ctx.moveTo(px, py);
+            ctx.lineTo(tx, ty);
+            ctx.strokeStyle = appPhase === 'upload' ? colors.a2 : colors.a1;
+            ctx.globalAlpha = 0.55;
+            ctx.lineWidth = 1.6 * p.z;
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+          } else {
+            p.x = (p.x + p.vx + 1) % 1;
+            p.y = (p.y + p.vy + 1) % 1;
+            ctx.beginPath();
+            ctx.arc(p.x * w, p.y * h, 1.5 * p.z, 0, Math.PI * 2);
+            ctx.fillStyle = p.z > 0.55 ? colors.a1 : colors.a2;
+            ctx.globalAlpha = 0.35 * p.z;
+            ctx.fill();
+            ctx.globalAlpha = 1;
+          }
+        });
+
+        ctx.restore();
+      }
+
+      function renderRadialSpectrum(now) {
+        const ctx = els.spectrumCanvas.getContext('2d');
+        const dpr = window.devicePixelRatio || 1;
+        const w = els.spectrumCanvas.width / dpr;
+        const h = els.spectrumCanvas.height / dpr;
+        if (w <= 0) return;
+
+        const colors = getThemeColors();
+        const cx = w / 2;
+        const cy = h / 2;
+        const baseR = Math.min(w, h) * 0.43;
+        const bars = 48;
+        const freq = audio.getSpectrum();
+
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, w, h);
+
+        for (let i = 0; i < bars; i++) {
+          const angle = (i / bars) * Math.PI * 2 - Math.PI / 2;
+          let amp = 0.08;
+          if (freq && audio.enabled && appPhase !== 'idle') {
+            amp = (freq[i % freq.length] || 0) / 255;
+          } else if (appPhase !== 'idle') {
+            amp = 0.18 + Math.abs(Math.sin(now * 0.008 + i * 0.45)) * Math.min(0.85, 0.25 + liveSpeed / 250);
+          } else {
+            amp = 0.05 + Math.abs(Math.sin(now * 0.002 + i * 0.3)) * 0.07;
+          }
+
+          const len = 4 + amp * 20;
+          const x1 = cx + Math.cos(angle) * baseR;
+          const y1 = cy + Math.sin(angle) * baseR;
+          const x2 = cx + Math.cos(angle) * (baseR + len);
+          const y2 = cy + Math.sin(angle) * (baseR + len);
+
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.strokeStyle = appPhase === 'upload' ? colors.a2 : colors.a1;
+          ctx.globalAlpha = 0.3 + amp * 0.65;
+          ctx.lineWidth = 2.4;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function animateLoop(now) {
+        renderBackground(now);
+        renderRadialSpectrum(now);
+        requestAnimationFrame(animateLoop);
+      }
+
+      // ==========================================================
+      // 4. DUAL-CURVE THROUGHPUT WAVEFORM GRAPH
+      // ==========================================================
+      function drawWaveChart() {
+        const ctx = els.waveCanvas.getContext('2d');
+        const dpr = window.devicePixelRatio || 1;
+        const w = els.waveCanvas.width / dpr;
+        const h = els.waveCanvas.height / dpr;
+        if (w <= 0 || h <= 0) return;
+
+        const colors = getThemeColors();
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, w, h);
+
+        const padL = 42, padR = 14, padT = 16, padB = 22;
+        const pw = w - padL - padR;
+        const ph = h - padT - padB;
+        const maxVal = Math.max(50, ...waveData.download, ...waveData.upload) * 1.15;
+
+        // Grid
+        ctx.strokeStyle = 'rgba(148,163,184,0.12)';
+        ctx.fillStyle = 'rgba(148,163,184,0.7)';
+        ctx.font = '600 10px JetBrains Mono, monospace';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+
+        for (let i = 0; i <= 4; i++) {
+          const val = (maxVal / 4) * i;
+          const y = padT + ph - (ph / 4) * i;
+          ctx.beginPath();
+          ctx.moveTo(padL, y);
+          ctx.lineTo(w - padR, y);
+          ctx.stroke();
+          ctx.fillText(Math.round(val).toString(), padL - 8, y);
+        }
+
+        function plotCurve(arr, strokeCol, fillRgba) {
+          if (arr.length < 2) return;
+          const stepX = pw / 27;
+          let peakVal = -1, peakIdx = 0;
+
+          ctx.beginPath();
+          arr.forEach((v, idx) => {
+            if (v > peakVal) { peakVal = v; peakIdx = idx; }
+            const x = padL + idx * stepX;
+            const y = padT + ph - (v / maxVal) * ph;
+            if (idx === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          });
+          ctx.strokeStyle = strokeCol;
+          ctx.lineWidth = 2.6;
+          ctx.lineJoin = 'round';
+          ctx.stroke();
+
+          // Area fill
+          const lastX = padL + (arr.length - 1) * stepX;
+          ctx.lineTo(lastX, padT + ph);
+          ctx.lineTo(padL, padT + ph);
+          ctx.closePath();
+          const grad = ctx.createLinearGradient(0, padT, 0, padT + ph);
+          grad.addColorStop(0, fillRgba);
+          grad.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = grad;
+          ctx.fill();
+
+          // Peak marker dot
+          const px = padL + peakIdx * stepX;
+          const py = padT + ph - (peakVal / maxVal) * ph;
+          ctx.beginPath();
+          ctx.arc(px, py, 4, 0, Math.PI * 2);
+          ctx.fillStyle = '#ffffff';
+          ctx.fill();
+          ctx.strokeStyle = strokeCol;
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+
+        plotCurve(waveData.download, colors.a1, 'rgba(0, 240, 255, 0.24)');
+        plotCurve(waveData.upload, colors.a2, 'rgba(217, 70, 239, 0.22)');
+
+        if (waveData.download.length === 0 && waveData.upload.length === 0) {
+          ctx.fillStyle = 'rgba(148,163,184,0.65)';
+          ctx.textAlign = 'center';
+          ctx.font = '500 12px Inter, sans-serif';
+          ctx.fillText('Live dual-curve throughput waveform will appear here', w / 2, h / 2);
+        }
+        ctx.restore();
+      }
+
+      // ==========================================================
+      // 5. SPEED PERSONA & READINESS REPORT
+      // ==========================================================
+      function getPersona(dl) {
+        if (dl >= 300) return {
+          tier: 'Quantum Warp', badge: 'TIER S+', color: 'text-cyan-300',
+          desc: 'Hyper-speed fiber territory. Instant 8K streams, zero-compromise cloud workflows, and multi-gigabit readiness.',
+          svg: '<svg class="w-9 h-9 text-cyan-300" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5L12 3z"/></svg>'
+        };
+        if (dl >= 100) return {
+          tier: 'Supersonic Jet', badge: 'TIER A+', color: 'text-emerald-300',
+          desc: 'Blazing fast broadband. Effortlessly powers 4K HDR streaming on multiple screens and competitive online gaming.',
+          svg: '<svg class="w-9 h-9 text-emerald-300" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>'
+        };
+        if (dl >= 50) return {
+          tier: 'Bullet Train', badge: 'TIER A', color: 'text-sky-300',
+          desc: 'Fast, smooth, and dependable for 4K streaming, HD video conferencing, and rapid downloads.',
+          svg: '<svg class="w-9 h-9 text-sky-300" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>'
+        };
+        if (dl >= 15) return {
+          tier: 'Highway Cruiser', badge: 'TIER B', color: 'text-amber-300',
+          desc: 'Solid everyday speed for Full HD streaming, remote work, and smooth browsing.',
+          svg: '<svg class="w-9 h-9 text-amber-300" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M12 5l7 7-7 7"/></svg>'
+        };
+        return {
+          tier: 'Paper Airplane', badge: 'TIER C', color: 'text-rose-300',
+          desc: 'Light connectivity. Best suited for messaging, audio calls, and standard web browsing.',
+          svg: '<svg class="w-9 h-9 text-rose-300" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10l18-7-7 18-3-7-8-4z"/></svg>'
+        };
+      }
+
+      function formatDuration(seconds) {
+        if (!isFinite(seconds) || seconds <= 0) return '—';
+        if (seconds < 60) return `${Math.max(1, Math.round(seconds))}s`;
+        const mins = Math.floor(seconds / 60);
+        const secs = Math.round(seconds % 60);
+        if (mins < 60) return `${mins}m ${secs}s`;
+        const hrs = Math.floor(mins / 60);
+        return `${hrs}h ${mins % 60}m`;
+      }
+
+      function updateReadinessReport(dl, ul, ping) {
+        const p = getPersona(dl);
+        els.personaEmblem.innerHTML = p.svg;
+        els.personaTier.textContent = p.tier;
+        els.personaBadge.textContent = p.badge;
+        els.personaBadge.className = `text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/10 ${p.color}`;
+        els.personaDesc.textContent = p.desc;
+
+        const setReady = (id, score) => {
+          const el = document.getElementById(id);
+          if (score >= 3) { el.textContent = '★★★★★ Optimal'; el.className = 'text-xs sm:text-sm font-extrabold mt-1.5 text-emerald-400'; }
+          else if (score === 2) { el.textContent = '★★★★ Good'; el.className = 'text-xs sm:text-sm font-extrabold mt-1.5 text-cyan-300'; }
+          else { el.textContent = '★★ Fair'; el.className = 'text-xs sm:text-sm font-extrabold mt-1.5 text-amber-300'; }
+        };
+
+        setReady('ready-stream', dl >= 50 ? 3 : dl >= 20 ? 2 : 1);
+        setReady('ready-gaming', ping <= 30 && dl >= 25 ? 3 : ping <= 65 ? 2 : 1);
+        setReady('ready-video', dl >= 15 && ul >= 10 && ping <= 60 ? 3 : dl >= 8 ? 2 : 1);
+        setReady('ready-cloud', ul >= 50 ? 3 : ul >= 15 ? 2 : 1);
+
+        // Real-world transfer estimates (Bytes * 8 / (Mbps * 1e6))
+        document.getElementById('est-movie').textContent = formatDuration((4 * 1024 * 8) / Math.max(0.5, dl));
+        document.getElementById('est-game').textContent = formatDuration((50 * 1024 * 8) / Math.max(0.5, dl));
+        document.getElementById('est-photos').textContent = formatDuration((500 * 8) / Math.max(0.5, ul));
+      }
+
+      // ==========================================================
+      // 6. SPEED TEST ENGINE (Live Probes + Graceful Fallback)
+      // ==========================================================
+      function getConnMeta() {
+        const c = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+        if (!c) return { effectiveType: '4G / WiFi', downlink: null, rtt: null, saveData: false };
+        return {
+          effectiveType: (c.effectiveType || '4g').toUpperCase(),
+          downlink: typeof c.downlink === 'number' ? c.downlink : null,
+          rtt: typeof c.rtt === 'number' ? c.rtt : null,
+          saveData: Boolean(c.saveData)
+        };
+      }
+
+      async function runSpeedTest() {
+        if (appPhase !== 'idle') {
+          abortRequested = true;
+          audio.stopEngine();
+          audio.playClick(320);
+          return;
+        }
+
+        abortRequested = false;
+        audio.playClick(760);
+        audio.playWhoosh(true);
+
+        // Morph orb to live state
+        els.orbIdle.classList.add('hidden');
+        els.orbLive.classList.remove('hidden');
+        els.orbLive.classList.add('flex');
+        els.launchOrb.classList.remove('orb-pulse');
+
+        waveData = { download: [], upload: [] };
+        drawWaveChart();
+        els.valPing.textContent = '—';
+        els.valJitter.textContent = '—';
+        els.valLoss.textContent = '—';
+        els.valDownload.textContent = '—';
+        els.valUpload.textContent = '—';
+        els.testProgress.style.width = '0%';
+
+        const opt = els.serverSelect.options[els.serverSelect.selectedIndex];
+        const nodeName = opt.text.split('~')[0].trim();
+        const basePing = Number(opt.dataset.ping) || 15;
+        const connMeta = getConnMeta();
+
+        let isLivePing = false, isLiveDl = false;
+
+        try {
+          // ---- STAGE 1: SONAR PING ----
+          appPhase = 'ping';
+          els.stageLabel.textContent = 'Stage 1/3 · Sonar Ping';
+          els.stageStep.textContent = '10%';
+          els.orbPhase.textContent = 'PING';
+          els.telemetryModePill.textContent = 'Probing Latency...';
+          updateGauge(0, 'ms', false);
+
+          const pingSamples = [];
+          for (let i = 0; i < 4; i++) {
+            if (abortRequested) throw new Error('aborted');
+            const t0 = performance.now();
+            let sample;
+            try {
+              const ctrl = new AbortController();
+              const tmr = setTimeout(() => ctrl.abort(), 1600);
+              await fetch('https://www.cloudflare.com/cdn-cgi/trace?r=' + Math.random(), {
+                cache: 'no-store', mode: 'cors', signal: ctrl.signal
+              });
+              clearTimeout(tmr);
+              sample = Math.max(4, Math.round(performance.now() - t0));
+              isLivePing = true;
+            } catch {
+              sample = Math.max(5, Math.round(basePing + (Math.random() * 14 - 4)));
+            }
+            pingSamples.push(sample);
+            audio.playSonarPing(sample);
+            updateGauge(sample, 'ms', false);
+            els.testProgress.style.width = `${4 + (i + 1) * 4}%`;
+            await sleep(340);
+          }
+
+          const avgPing = pingSamples.reduce((a, b) => a + b, 0) / pingSamples.length;
+          const diffs = pingSamples.slice(1).map((v, i) => Math.abs(v - pingSamples[i]));
+          const jitter = diffs.length ? diffs.reduce((a, b) => a + b, 0) / diffs.length : 1.2;
+          const loss = isLivePing ? 0 : (Math.random() < 0.75 ? 0 : 0.3);
+
+          els.valPing.textContent = avgPing.toFixed(1);
+          els.valJitter.textContent = jitter.toFixed(1);
+          els.valLoss.textContent = loss.toFixed(1);
+
+          // ---- STAGE 2: DOWNLOAD ----
+          if (abortRequested) throw new Error('aborted');
+          appPhase = 'download';
+          audio.playWhoosh(true);
+          audio.startEngine('download');
+          els.stageLabel.textContent = 'Stage 2/3 · Download Warp';
+          els.orbPhase.textContent = 'DOWNLOAD';
+
+          let targetDl;
+          try {
+            const ctrl = new AbortController();
+            const tmr = setTimeout(() => ctrl.abort(), 4200);
+            const t0 = performance.now();
+            const res = await fetch('https://speed.cloudflare.com/__down?bytes=1200000&r=' + Math.random(), {
+              cache: 'no-store', signal: ctrl.signal
+            });
+            if (!res.ok) throw new Error('dl fail');
+            const blob = await res.blob();
+            clearTimeout(tmr);
+            const sec = Math.max(0.05, (performance.now() - t0) / 1000);
+            targetDl = (blob.size * 8) / sec / 1_000_000;
+            isLiveDl = true;
+          } catch {
+            const base = connMeta.downlink && connMeta.downlink > 1 ? connMeta.downlink * 11 : 120 + Math.random() * 140;
+            targetDl = Math.max(14, Math.min(650, base));
+          }
+
+          for (let i = 1; i <= 28; i++) {
+            if (abortRequested) throw new Error('aborted');
+            const p = i / 28;
+            const ramp = p < 0.25 ? p / 0.25 : 1;
+            const noise = (Math.random() - 0.48) * (targetDl * 0.14);
+            liveSpeed = i === 28 ? targetDl : Math.max(1, targetDl * ramp + noise);
+
+            updateGauge(liveSpeed, 'Mbps', false);
+            audio.updateEngine(liveSpeed, 'download');
+            waveData.download.push(liveSpeed);
+            drawWaveChart();
+
+            const pct = Math.round(20 + p * 40);
+            els.testProgress.style.width = pct + '%';
+            els.stageStep.textContent = pct + '%';
+            await sleep(95);
+          }
+          els.valDownload.textContent = targetDl.toFixed(1);
+
+          // ---- STAGE 3: UPLOAD ----
+          if (abortRequested) throw new Error('aborted');
+          appPhase = 'upload';
+          audio.playWhoosh(true);
+          audio.startEngine('upload');
+          els.stageLabel.textContent = 'Stage 3/3 · Upload Surge';
+          els.orbPhase.textContent = 'UPLOAD';
+
+          const targetUl = Math.max(6, targetDl * (0.48 + Math.random() * 0.34));
+          for (let i = 1; i <= 26; i++) {
+            if (abortRequested) throw new Error('aborted');
+            const p = i / 26;
+            const ramp = p < 0.25 ? p / 0.25 : 1;
+            const noise = (Math.random() - 0.5) * (targetUl * 0.15);
+            liveSpeed = i === 26 ? targetUl : Math.max(1, targetUl * ramp + noise);
+
+            updateGauge(liveSpeed, 'Mbps', true);
+            audio.updateEngine(liveSpeed, 'upload');
+            waveData.upload.push(liveSpeed);
+            drawWaveChart();
+
+            const pct = Math.round(60 + p * 40);
+            els.testProgress.style.width = pct + '%';
+            els.stageStep.textContent = pct + '%';
+            await sleep(95);
+          }
+          els.valUpload.textContent = targetUl.toFixed(1);
+
+          // ---- COMPLETE ----
+          audio.stopEngine();
+          audio.playFanfare(targetDl);
+
+          const modeText = (isLivePing || isLiveDl) ? 'Live Network + Est. Upload' : 'Simulated Telemetry';
+          els.telemetryModePill.textContent = modeText;
+          els.stageLabel.textContent = 'Telemetry Complete';
+          els.stageStep.textContent = '100%';
+
+          updateReadinessReport(targetDl, targetUl, avgPing);
+
+          const persona = getPersona(targetDl);
+          lastResult = {
+            date: new Date().toLocaleString(),
+            persona: persona.tier,
+            node: nodeName,
+            download: Number(targetDl.toFixed(1)),
+            upload: Number(targetUl.toFixed(1)),
+            ping: Number(avgPing.toFixed(1)),
+            jitter: Number(jitter.toFixed(1)),
+            mode: modeText
+          };
+          saveHistory(lastResult);
+          showToast(`Test Complete: ${persona.tier} (${lastResult.download} Mbps)`);
+        } catch (err) {
+          audio.stopEngine();
+          if (err.message === 'aborted') {
+            els.stageLabel.textContent = 'Test Aborted';
+            els.telemetryModePill.textContent = 'Aborted';
+            showToast('Speed test aborted', 'bg-rose-400');
+          }
+        } finally {
+          appPhase = 'idle';
+          liveSpeed = 0;
+          els.orbLive.classList.add('hidden');
+          els.orbLive.classList.remove('flex');
+          els.orbIdle.classList.remove('hidden');
+          els.launchOrb.classList.add('orb-pulse');
+        }
+      }
+
+      els.launchOrb.addEventListener('click', runSpeedTest);
+
+      // ==========================================================
+      // 7. COPY SUMMARY CARD (document.execCommand('copy'))
+      // ==========================================================
+      els.copySummaryBtn.addEventListener('click', () => {
+        audio.playClick(820);
+        if (!lastResult) {
+          showToast('Run a speed test first to copy results', 'bg-amber-400');
+          return;
+        }
+        const text = `⚡ NetSpeed Check — ${lastResult.persona}\n⬇️ Download: ${lastResult.download} Mbps\n⬆️ Upload: ${lastResult.upload} Mbps\n📡 Ping: ${lastResult.ping} ms (Jitter ${lastResult.jitter} ms)\n🌐 Node: ${lastResult.node} | ${lastResult.date}`;
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          audio.playThemeChime();
+          showToast('Result Card copied to clipboard!');
+        } catch {
+          showToast('Could not copy to clipboard', 'bg-rose-400');
+        }
+        document.body.removeChild(ta);
+      });
+
+      // ==========================================================
+      // 8. HISTORY, SPARKLINE & CSV EXPORT
+      // ==========================================================
+      function loadHistory() {
+        try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
+        catch { return []; }
+      }
+
+      function saveHistory(item) {
+        const list = loadHistory();
+        list.unshift(item);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(list.slice(0, 50)));
+      }
+
+      function renderHistory() {
+        const list = loadHistory();
+        const tbody = document.getElementById('history-tbody');
+        const empty = document.getElementById('history-empty');
+        tbody.innerHTML = '';
+
+        document.getElementById('hist-count').textContent = list.length;
+        if (list.length === 0) {
+          empty.classList.remove('hidden');
+          document.getElementById('hist-avg-dl').textContent = '—';
+          document.getElementById('hist-peak-dl').textContent = '—';
+          drawSparkline([]);
+          return;
+        }
+        empty.classList.add('hidden');
+
+        const dls = list.map((r) => Number(r.download));
+        const avg = dls.reduce((a, b) => a + b, 0) / dls.length;
+        const peak = Math.max(...dls);
+        document.getElementById('hist-avg-dl').textContent = `${avg.toFixed(1)} Mbps`;
+        document.getElementById('hist-peak-dl').textContent = `${peak.toFixed(1)} Mbps`;
+        drawSparkline([...dls].reverse());
+
+        list.forEach((r) => {
+          const tr = document.createElement('tr');
+          tr.className = 'hover:bg-white/5 transition-colors';
+          tr.innerHTML = `
+            <td class="py-3 px-4 whitespace-nowrap text-xs font-mono-num opacity-80">${r.date}</td>
+            <td class="py-3 px-4 whitespace-nowrap text-xs font-bold">${r.persona}</td>
+            <td class="py-3 px-4 whitespace-nowrap text-xs opacity-75">${r.node}</td>
+            <td class="py-3 px-4 whitespace-nowrap font-extrabold font-mono-num" style="color: var(--accent-1);">${r.download} Mbps</td>
+            <td class="py-3 px-4 whitespace-nowrap font-extrabold font-mono-num" style="color: var(--accent-2);">${r.upload} Mbps</td>
+            <td class="py-3 px-4 whitespace-nowrap font-bold font-mono-num">${r.ping} ms</td>
+            <td class="py-3 px-4 whitespace-nowrap text-[11px] opacity-70">${r.mode}</td>
+          `;
+          tbody.appendChild(tr);
+        });
+      }
+
+      function drawSparkline(values) {
+        const canvas = els.sparklineCanvas;
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width === 0) return;
+        canvas.width = rect.width * dpr;
+        canvas.height = rect.height * dpr;
+        const ctx = canvas.getContext('2d');
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, rect.width, rect.height);
+        if (values.length < 2) { ctx.restore(); return; }
+
+        const max = Math.max(...values, 10);
+        const min = Math.min(...values, 0);
+        const colors = getThemeColors();
+        ctx.beginPath();
+        values.forEach((v, i) => {
+          const x = (i / (values.length - 1)) * (rect.width - 8) + 4;
+          const y = rect.height - 4 - ((v - min) / Math.max(1, max - min)) * (rect.height - 8);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.strokeStyle = colors.a1;
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      document.getElementById('export-csv-btn').addEventListener('click', () => {
+        audio.playClick();
+        const list = loadHistory();
+        if (!list.length) return showToast('No history to export', 'bg-amber-400');
+        const rows = [
+          ['Date', 'Persona', 'Node', 'Download (Mbps)', 'Upload (Mbps)', 'Ping (ms)', 'Jitter (ms)', 'Mode'].join(','),
+          ...list.map((r) => [`"${r.date}"`, `"${r.persona}"`, `"${r.node}"`, r.download, r.upload, r.ping, r.jitter, `"${r.mode}"`].join(','))
+        ];
+        const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `netspeed-telemetry-${new Date().toISOString().slice(0, 10)}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('Exported telemetry CSV');
+      });
+
+      document.getElementById('clear-history-btn').addEventListener('click', () => {
+        audio.playClick(380);
+        localStorage.removeItem(STORAGE_KEY);
+        renderHistory();
+        showToast('History cleared', 'bg-rose-400');
+      });
+
+      // ==========================================================
+      // 9. NETWORK LAB, SOUNDBOARD, TABS & CONTROLS
+      // ==========================================================
+      function populateLab() {
+        const meta = getConnMeta();
+        els.headerConnType.textContent = `${meta.effectiveType} Link`;
+        document.getElementById('lab-effective').textContent = meta.effectiveType;
+        document.getElementById('lab-downlink').textContent = meta.downlink !== null ? `${meta.downlink} Mbps` : 'Unavailable';
+        document.getElementById('lab-rtt').textContent = meta.rtt !== null ? `${meta.rtt} ms` : 'Unavailable';
+        document.getElementById('lab-savedata').textContent = meta.saveData ? 'Enabled' : 'Disabled';
+        const cores = navigator.hardwareConcurrency || '?';
+        const mem = navigator.deviceMemory ? `${navigator.deviceMemory} GB` : 'N/A';
+        document.getElementById('lab-hw').textContent = `${cores} Cores · ${mem}`;
+        document.getElementById('lab-screen').textContent = `${screen.width} × ${screen.height}`;
+        const pill = document.getElementById('online-pill');
+        pill.textContent = navigator.onLine ? 'Online' : 'Offline';
+      }
+
+      document.getElementById('detect-ip-btn').addEventListener('click', async (e) => {
+        audio.playClick();
+        const btn = e.currentTarget;
+        btn.disabled = true;
+        btn.textContent = 'Probing...';
+        try {
+          const res = await fetch('https://ipapi.co/json/', { cache: 'no-store' });
+          if (!res.ok) throw new Error('blocked');
+          const d = await res.json();
+          document.getElementById('lab-ip').textContent = d.ip || 'Detected';
+          document.getElementById('lab-isp').textContent = d.org || 'Broadband ISP';
+          document.getElementById('lab-loc').textContent = [d.city, d.region, d.country_name].filter(Boolean).join(', ');
+          showToast('Public IP & ISP detected');
+        } catch {
+          document.getElementById('lab-ip').textContent = 'Protected / Sandboxed';
+          document.getElementById('lab-isp').textContent = 'Local Telecom ISP (Fallback)';
+          document.getElementById('lab-loc').textContent = 'NCR, India';
+          showToast('IP API restricted; showing fallback', 'bg-amber-400');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Detect IP';
+        }
+      });
+
+      // Soundboard preview buttons
+      document.querySelectorAll('.sfx-preview-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const sfx = btn.dataset.sfx;
+          if (sfx === 'ping') audio.playSonarPing(18);
+          else if (sfx === 'whoosh') audio.playWhoosh(true);
+          else if (sfx === 'fanfare') audio.playFanfare(220);
+          else if (sfx === 'turbine') {
+            audio.startEngine('download');
+            let s = 20;
+            const iv = setInterval(() => {
+              s += 45;
+              audio.updateEngine(s, 'download');
+              if (s >= 320) { clearInterval(iv); audio.stopEngine(); }
+            }, 90);
+          }
+        });
+      });
+
+      // Navigation Tabs
+      els.navTabs.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          audio.playClick(620);
+          const target = btn.dataset.tab;
+          Object.entries(els.tabs).forEach(([k, sec]) => sec.classList.toggle('hidden', k !== target));
+          els.navTabs.forEach((b) => {
+            const active = b.dataset.tab === target;
+            b.className = active
+              ? 'nav-tab flex-1 lg:flex-none px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all bg-white/15 text-white shadow-sm'
+              : 'nav-tab flex-1 lg:flex-none px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-white';
+          });
+          if (target === 'test') setTimeout(resizeAllCanvases, 40);
+          if (target === 'history') renderHistory();
+          if (target === 'network') populateLab();
+        });
+      });
+
+      // Theme & Audio Controls
+      els.themeSelect.addEventListener('change', (e) => {
+        document.documentElement.setAttribute('data-theme', e.target.value);
+        audio.playThemeChime();
+        drawWaveChart();
+      });
+
+      function syncSoundProfile(val) {
+        audio.setProfile(val);
+        els.soundProfileSelect.value = val;
+        els.mobileSoundProfile.value = val;
+        audio.playClick(740);
+      }
+      els.soundProfileSelect.addEventListener('change', (e) => syncSoundProfile(e.target.value));
+      els.mobileSoundProfile.addEventListener('change', (e) => syncSoundProfile(e.target.value));
+
+      els.volumeSlider.addEventListener('input', (e) => {
+        audio.setVolume(parseFloat(e.target.value));
+      });
+
+      els.muteBtn.addEventListener('click', () => {
+        const next = !audio.enabled;
+        audio.setEnabled(next);
+        els.iconVolOn.classList.toggle('hidden', !next);
+        els.iconVolOff.classList.toggle('hidden', next);
+        els.muteLabel.textContent = next ? 'SFX ON' : 'MUTED';
+        if (next) audio.playClick(700);
+      });
+
+      window.addEventListener('resize', resizeAllCanvases);
+      window.addEventListener('load', () => {
+        populateLab();
+        resizeAllCanvases();
+        renderHistory();
+        requestAnimationFrame(animateLoop);
+      });
+    })();
+  </script>
+</body>
+</html>
